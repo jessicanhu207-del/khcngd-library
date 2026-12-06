@@ -1,6 +1,8 @@
 # Hệ thống mượn trả sách KH&CNGD
 
-Ứng dụng Streamlit dùng SQLite và tạo sẵn danh mục/sách mẫu. Không có tài khoản quản trị hoặc mật khẩu mặc định được nhúng vào mã nguồn công khai.
+Ứng dụng Streamlit dùng SQLite và tạo sẵn danh mục/sách mẫu. Độc giả đăng nhập bằng mã sinh viên/mã cán bộ cùng mật khẩu; mật khẩu được băm PBKDF2-SHA256 và trạng thái đăng nhập được giữ trong Streamlit session. Tài khoản đăng ký mới luôn có vai trò độc giả.
+
+Trang thư viện có mục lục chuyên ngành kèm số lượng đầu sách, tìm kiếm theo tên/tác giả/mã, bộ lọc trạng thái kho và thẻ sách có thông tin chi tiết. Độc giả có thể chọn tối đa 3 đầu sách vào phiếu đăng ký mượn.
 
 ## Chạy cục bộ
 
@@ -11,12 +13,15 @@ python -m streamlit run streamlit_app.py
 
 Mở URL được Streamlit hiển thị trong terminal.
 
-Để tạo thủ thư lần đầu, đặt `LIBRARY_ADMIN_PASSWORD` trong biến môi trường trước khi chạy. Có thể tùy chỉnh email bằng `LIBRARY_ADMIN_EMAIL`. Trên Streamlit Community Cloud, thêm các giá trị này trong **App settings → Secrets**, ví dụ:
+Để tạo thủ thư lần đầu, đặt `LIBRARY_ADMIN_PASSWORD` trong biến môi trường trước khi chạy. Mã cán bộ mặc định là `CB-THU-THU`; có thể tùy chỉnh bằng `LIBRARY_ADMIN_CODE` và email bằng `LIBRARY_ADMIN_EMAIL`. Trên Streamlit Community Cloud, thêm các giá trị này trong **App settings → Secrets**, ví dụ:
 
 ```toml
 LIBRARY_ADMIN_EMAIL = "thuthu@khcngd.edu.vn"
+LIBRARY_ADMIN_CODE = "CB-THU-THU"
 LIBRARY_ADMIN_PASSWORD = "thay-bang-mat-khau-manh-rieng"
 ```
+
+Không đăng ký thủ thư qua biểu mẫu độc giả; hãy cấu hình mật khẩu quản trị trong Secrets trước khi khởi chạy ứng dụng lần đầu.
 
 ## Triển khai Streamlit Community Cloud
 

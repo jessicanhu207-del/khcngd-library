@@ -74,6 +74,41 @@ def verify_password(password, encoded):
         return False
 
 
+def authenticate_member(member_code, password):
+    with connect() as db:
+        row = db.execute(
+            """SELECT id,member_code,full_name,email,role,member_type,password_hash
+               FROM users WHERE UPPER(member_code)=UPPER(?) AND is_active=1""",
+            (member_code.strip(),),
+        ).fetchone()
+    if not row or not verify_password(password, row["password_hash"]):
+        return None
+    user = dict(row)
+    user.pop("password_hash")
+    return user
+
+
+def register_reader(member_code, full_name, email, member_type, password):
+    member_code = member_code.strip().upper()
+    full_name = full_name.strip()
+    email = email.strip().lower()
+    if not all((member_code, full_name, email, password)):
+        raise ValueError("Vui lòng nhập đầy đủ các trường bắt buộc.")
+    if "@" not in email or "." not in email.rsplit("@", 1)[-1]:
+        raise ValueError("Email không hợp lệ.")
+    if member_type not in ("student", "lecturer"):
+        raise ValueError("Loại độc giả không hợp lệ.")
+    if len(password) < 8:
+        raise ValueError("Mật khẩu phải có ít nhất 8 ký tự.")
+    with connect() as db:
+        cursor = db.execute(
+            """INSERT INTO users(member_code,full_name,email,password_hash,role,member_type)
+               VALUES(?,?,?,?, 'reader', ?)""",
+            (member_code, full_name, email, hash_password(password), member_type),
+        )
+        return cursor.lastrowid
+
+
 def initialize():
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     with connect() as db:
@@ -174,16 +209,18 @@ def initialize():
         try:
             admin_password = st.secrets.get("LIBRARY_ADMIN_PASSWORD", "")
             admin_email = st.secrets.get("LIBRARY_ADMIN_EMAIL", "thuthu@khcngd.edu.vn")
+            admin_code = st.secrets.get("LIBRARY_ADMIN_CODE", "CB-THU-THU")
         except StreamlitSecretNotFoundError:
             admin_password = os.environ.get("LIBRARY_ADMIN_PASSWORD", "")
             admin_email = os.environ.get("LIBRARY_ADMIN_EMAIL", "thuthu@khcngd.edu.vn")
+            admin_code = os.environ.get("LIBRARY_ADMIN_CODE", "CB-THU-THU")
         if admin_password and not db.execute(
             "SELECT 1 FROM users WHERE role IN ('admin','librarian') LIMIT 1"
         ).fetchone():
             db.execute(
                 """INSERT INTO users(member_code,full_name,email,password_hash,role,member_type)
                    VALUES(?,?,?,?, 'admin','staff')""",
-                ("CB-THU-THU", "Thủ thư KH&CNGD", admin_email.lower(), hash_password(admin_password)),
+                (admin_code.strip().upper(), "Thủ thư KH&CNGD", admin_email.lower(), hash_password(admin_password)),
             )
 
 
@@ -208,66 +245,127 @@ def get_user():
         return dict(row) if row else None
 
 
-def login_panel():
-    with st.sidebar:
-        st.title("Thư viện KH&CNGD")
-        user = get_user()
-        if user:
-            st.success(f"Xin chào, {user['full_name']}")
-            st.caption(f"Mã: {user['member_code']} · {user['role']}")
-            if st.button("Đăng xuất", use_container_width=True):
-                st.session_state.pop("user_id", None)
-                st.rerun()
-            return user
-
-        login_tab, register_tab = st.tabs(["Đăng nhập", "Đăng ký"])
+def authentication_page():
+    st.markdown(
+        '<div class="hero"><small>THƯ VIỆN KHOA KH&CNGD</small>'
+        '<h1>Không gian tri thức dành cho người học</h1>'
+        '<p>Đăng nhập bằng mã sinh viên hoặc mã cán bộ để tra cứu và đăng ký mượn tài liệu.</p></div>',
+        unsafe_allow_html=True,
+    )
+    _, form_column, _ = st.columns([1, 1.15, 1])
+    with form_column:
+        login_tab, register_tab = st.tabs(["Đăng nhập", "Đăng ký độc giả"])
         with login_tab:
+            st.subheader("Chào mừng bạn trở lại")
             with st.form("login_form"):
-                email = st.text_input("Email")
+                member_code = st.text_input(
+                    "Mã số sinh viên / mã cán bộ",
+                    placeholder="Ví dụ: SV2026001 hoặc CB-THU-THU",
+                )
                 password = st.text_input("Mật khẩu", type="password")
-                submit = st.form_submit_button("Đăng nhập", use_container_width=True)
-            if submit:
-                with connect() as db:
-                    row = db.execute(
-                        "SELECT id,password_hash FROM users WHERE email=? AND is_active=1",
-                        (email.strip().lower(),),
-                    ).fetchone()
-                if row and verify_password(password, row["password_hash"]):
-                    st.session_state.user_id = row["id"]
+                submitted = st.form_submit_button("Đăng nhập", type="primary", use_container_width=True)
+            if submitted:
+                user = authenticate_member(member_code, password)
+                if user:
+                    st.session_state.user_id = user["id"]
                     st.rerun()
-                st.error("Email hoặc mật khẩu không đúng.")
+                st.error("Mã số hoặc mật khẩu không chính xác, hoặc tài khoản đã bị khóa.")
         with register_tab:
+            st.subheader("Tạo tài khoản độc giả")
             with st.form("register_form"):
-                member_code = st.text_input("Mã sinh viên/cán bộ")
+                member_code = st.text_input("Mã số sinh viên / mã cán bộ")
                 full_name = st.text_input("Họ và tên")
                 email = st.text_input("Email")
                 member_type = st.selectbox(
-                    "Đối tượng", ["student", "lecturer", "staff"],
+                    "Đối tượng",
+                    ["student", "lecturer"],
                     format_func=lambda value: {
-                        "student": "Sinh viên", "lecturer": "Giảng viên", "staff": "Cán bộ"
+                        "student": "Sinh viên",
+                        "lecturer": "Giảng viên",
                     }[value],
                 )
-                password = st.text_input("Mật khẩu (ít nhất 8 ký tự)", type="password")
-                submit = st.form_submit_button("Tạo tài khoản", use_container_width=True)
-            if submit:
-                if not all((member_code.strip(), full_name.strip(), email.strip())) or len(password) < 8:
-                    st.error("Nhập đủ thông tin và mật khẩu tối thiểu 8 ký tự.")
+                password = st.text_input("Mật khẩu (tối thiểu 8 ký tự)", type="password")
+                confirm_password = st.text_input("Nhập lại mật khẩu", type="password")
+                submitted = st.form_submit_button(
+                    "Tạo tài khoản", type="primary", use_container_width=True
+                )
+            if submitted:
+                if password != confirm_password:
+                    st.error("Mật khẩu nhập lại không khớp.")
                 else:
                     try:
-                        with connect() as db:
-                            cursor = db.execute(
-                                """INSERT INTO users(member_code,full_name,email,password_hash,role,member_type)
-                                   VALUES(?,?,?,?, 'reader', ?)""",
-                                (member_code.strip(), full_name.strip(), email.strip().lower(),
-                                 hash_password(password), member_type),
-                            )
-                            st.session_state.user_id = cursor.lastrowid
+                        user_id = register_reader(
+                            member_code, full_name, email, member_type, password
+                        )
+                        st.session_state.user_id = user_id
                         st.rerun()
+                    except ValueError as error:
+                        st.error(str(error))
                     except sqlite3.IntegrityError:
                         st.error("Mã số hoặc email đã được đăng ký.")
-        st.divider()
-        st.caption("Thư viện Khoa Khoa học và Công nghệ Giáo dục")
-        return None
+
+
+def list_categories_with_counts():
+    with connect() as db:
+        rows = db.execute(
+            """SELECT c.id,c.name,COUNT(b.id) AS book_count
+               FROM categories c
+               LEFT JOIN books b ON b.category_id=c.id AND b.is_active=1
+               GROUP BY c.id,c.name ORDER BY c.name"""
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def search_books(search="", category_id=None, availability="all"):
+    sql = """SELECT b.*,c.name AS category_name FROM books b
+             JOIN categories c ON c.id=b.category_id WHERE b.is_active=1"""
+    params = []
+    search = search.strip()
+    if search:
+        sql += " AND (b.title LIKE ? OR b.author LIKE ? OR b.book_code LIKE ?)"
+        params.extend([f"%{search}%"] * 3)
+    if category_id is not None:
+        sql += " AND b.category_id=?"
+        params.append(category_id)
+    if availability == "available":
+        sql += " AND b.available_copies>0"
+    elif availability == "unavailable":
+        sql += " AND b.available_copies=0"
+    sql += " ORDER BY b.title"
+    with connect() as db:
+        rows = db.execute(sql, params).fetchall()
+    return [dict(row) for row in rows]
+
+
+def create_borrow_request(user_id, book_ids):
+    if not isinstance(book_ids, (list, tuple, set)):
+        raise ValueError("Danh sách sách không hợp lệ.")
+    book_ids = list(dict.fromkeys(book_ids))
+    if not 1 <= len(book_ids) <= 3:
+        raise ValueError("Mỗi phiếu mượn phải có từ 1 đến 3 cuốn khác nhau.")
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        user = db.execute(
+            "SELECT role,is_active FROM users WHERE id=?", (user_id,)
+        ).fetchone()
+        if not user or not user["is_active"] or user["role"] != "reader":
+            raise ValueError("Tài khoản này không có quyền đăng ký mượn sách.")
+        for book_id in book_ids:
+            book = db.execute(
+                "SELECT available_copies,is_active FROM books WHERE id=?", (book_id,)
+            ).fetchone()
+            if not book or not book["is_active"] or book["available_copies"] < 1:
+                raise ValueError("Có sách không còn khả dụng; hãy tải lại danh sách.")
+        cursor = db.execute(
+            "INSERT INTO borrow_records(user_id,status,requested_at) VALUES(?,'requested',?)",
+            (user_id, datetime.now().isoformat(timespec="seconds")),
+        )
+        for book_id in book_ids:
+            db.execute(
+                "INSERT INTO borrow_details(borrow_record_id,book_id) VALUES(?,?)",
+                (cursor.lastrowid, book_id),
+            )
+        return cursor.lastrowid
 
 
 def catalog_page(user):
@@ -277,76 +375,106 @@ def catalog_page(user):
         '<p>Tài liệu về Công nghệ giáo dục, Quản lý giáo dục, Tâm lý học và Phương pháp giảng dạy.</p></div>',
         unsafe_allow_html=True,
     )
-    with connect() as db:
-        categories = db.execute("SELECT id,name FROM categories ORDER BY name").fetchall()
-    col1, col2, col3 = st.columns([3, 2, 1])
-    search = col1.text_input("Tìm sách", placeholder="Tên sách, tác giả hoặc mã sách")
-    category_name = col2.selectbox("Chuyên ngành", ["Tất cả"] + [row["name"] for row in categories])
-    available_only = col3.selectbox("Trạng thái", ["Tất cả", "Còn sách", "Hết sách"])
-    sql = """SELECT b.*,c.name AS category_name FROM books b
-             JOIN categories c ON c.id=b.category_id WHERE b.is_active=1"""
-    params = []
-    if search.strip():
-        sql += " AND (b.title LIKE ? OR b.author LIKE ? OR b.book_code LIKE ?)"
-        params.extend([f"%{search.strip()}%"] * 3)
-    if category_name != "Tất cả":
-        sql += " AND c.name=?"
-        params.append(category_name)
-    if available_only == "Còn sách":
-        sql += " AND b.available_copies>0"
-    elif available_only == "Hết sách":
-        sql += " AND b.available_copies=0"
-    sql += " ORDER BY b.title"
-    with connect() as db:
-        books = db.execute(sql, params).fetchall()
-    st.subheader(f"Tài liệu chuyên ngành · {len(books)} đầu sách")
-    selected = []
+    categories = list_categories_with_counts()
+    category_by_id = {category["id"]: category for category in categories}
+    total_titles = sum(category["book_count"] for category in categories)
+    category_options = [None] + [category["id"] for category in categories]
+    with st.sidebar:
+        st.subheader("Mục lục chuyên ngành")
+        category_id = st.radio(
+            "Danh mục",
+            category_options,
+            format_func=lambda selected: (
+                f"Tất cả đầu sách ({total_titles})"
+                if selected is None
+                else f"{category_by_id[selected]['name']} ({category_by_id[selected]['book_count']})"
+            ),
+            key="catalog_category",
+            label_visibility="collapsed",
+        )
+    search_col, availability_col = st.columns([4, 1])
+    search = search_col.text_input(
+        "Tìm kiếm sách",
+        placeholder="Nhập tên sách, tác giả hoặc mã sách...",
+        key="catalog_search",
+    )
+    availability_label = availability_col.selectbox(
+        "Tình trạng kho",
+        ["Tất cả", "Còn sách", "Hết sách"],
+        key="catalog_availability",
+    )
+    availability = {
+        "Tất cả": "all",
+        "Còn sách": "available",
+        "Hết sách": "unavailable",
+    }[availability_label]
+    books = search_books(search, category_id, availability)
+    st.subheader(f"Danh sách sách · {len(books)} đầu sách")
+
+    selected_ids = set(st.session_state.get("selected_book_ids", []))
+    if user and user["role"] == "reader" and selected_ids:
+        st.info(f"Đã chọn {len(selected_ids)} cuốn (tối đa 3 cuốn mỗi phiếu).")
+        submit_col, clear_col = st.columns([1, 5])
+        if submit_col.button("Gửi phiếu đăng ký mượn", type="primary"):
+            try:
+                create_borrow_request(user["id"], sorted(selected_ids))
+                st.session_state.selected_book_ids = []
+                st.success("Đã gửi phiếu đăng ký mượn.")
+                st.rerun()
+            except ValueError as error:
+                st.error(str(error))
+        if clear_col.button("Xóa lựa chọn"):
+            st.session_state.selected_book_ids = []
+            st.rerun()
+
+    if not books:
+        st.info("Không tìm thấy đầu sách phù hợp với tiêu chí đã chọn.")
+        return
     columns = st.columns(3)
     for index, book in enumerate(books):
-        with columns[index % 3]:
+        with columns[index % len(columns)]:
             with st.container(border=True):
                 if book["cover_image_url"]:
                     st.image(book["cover_image_url"], use_container_width=True)
-                st.caption(book["category_name"])
-                st.markdown(f"### {book['title']}")
-                st.write(f"Tác giả: {book['author']}")
-                if book["published_year"]:
-                    st.caption(f"{book['publisher'] or ''} · {book['published_year']}")
-                st.write(f"Còn **{book['available_copies']}** / {book['total_copies']} cuốn")
-                if book["description"]:
-                    with st.expander("Mô tả"):
-                        st.write(book["description"])
-                if user and user["role"] == "reader" and book["available_copies"] > 0:
-                    if st.checkbox("Chọn mượn", key=f"pick_{book['id']}"):
-                        selected.append(book["id"])
-                elif not user:
-                    st.caption("Đăng nhập để đăng ký mượn.")
-    if user and user["role"] == "reader" and selected:
-        st.info(f"Đã chọn {len(selected)} cuốn. Tối đa 3 cuốn mỗi phiếu.")
-        if st.button("Gửi đăng ký mượn", type="primary"):
-            if len(selected) > 3:
-                st.error("Mỗi phiếu mượn tối đa 3 cuốn.")
-            else:
-                with connect() as db:
-                    db.execute("BEGIN IMMEDIATE")
-                    for book_id in selected:
-                        available = db.execute(
-                            "SELECT available_copies,is_active FROM books WHERE id=?", (book_id,)
-                        ).fetchone()
-                        if not available or not available["is_active"] or available["available_copies"] < 1:
-                            st.error("Một hoặc nhiều sách vừa hết. Hãy tải lại trang.")
-                            st.stop()
-                    cursor = db.execute(
-                        "INSERT INTO borrow_records(user_id,status,requested_at) VALUES(?,'requested',?)",
-                        (user["id"], datetime.now().isoformat(timespec="seconds")),
+                else:
+                    st.markdown(
+                        '<div style="height:150px;display:grid;place-items:center;'
+                        'background:linear-gradient(135deg,#fdeaf1,#fff);border-radius:12px;'
+                        'font-size:52px">📖</div>',
+                        unsafe_allow_html=True,
                     )
-                    for book_id in selected:
-                        db.execute(
-                            "INSERT INTO borrow_details(borrow_record_id,book_id) VALUES(?,?)",
-                            (cursor.lastrowid, book_id),
-                        )
-                st.success("Đã gửi phiếu đăng ký mượn.")
-                st.rerun()
+                st.caption(book["category_name"])
+                st.subheader(book["title"])
+                st.write(f"**Tác giả:** {book['author']}")
+                st.write(
+                    f"**Còn trong kho:** {book['available_copies']} / {book['total_copies']}"
+                )
+                with st.expander("Xem chi tiết"):
+                    st.write(f"**Mã sách:** {book['book_code']}")
+                    if book["isbn"]:
+                        st.write(f"**ISBN:** {book['isbn']}")
+                    if book["publisher"]:
+                        st.write(f"**Nhà xuất bản:** {book['publisher']}")
+                    if book["published_year"]:
+                        st.write(f"**Năm xuất bản:** {book['published_year']}")
+                    st.write(book["description"] or "Chưa có mô tả cho đầu sách này.")
+                if user and user["role"] == "reader":
+                    if book["available_copies"] < 1:
+                        st.button("Đã hết sách", key=f"borrow_{book['id']}", disabled=True)
+                    else:
+                        is_selected = book["id"] in selected_ids
+                        if st.button(
+                            "Bỏ khỏi phiếu" if is_selected else "Chọn đăng ký mượn",
+                            key=f"borrow_{book['id']}",
+                        ):
+                            if is_selected:
+                                selected_ids.remove(book["id"])
+                            elif len(selected_ids) >= 3:
+                                st.warning("Mỗi phiếu mượn tối đa 3 cuốn.")
+                            else:
+                                selected_ids.add(book["id"])
+                            st.session_state.selected_book_ids = sorted(selected_ids)
+                            st.rerun()
 
 
 def records_for_user(user):
@@ -562,25 +690,42 @@ def book_management_page():
 def main():
     setup_ui()
     initialize()
-    user = login_panel()
-    st.title("📚 Thư viện Khoa Khoa học và Công nghệ Giáo dục")
+    user = get_user()
+    if not user:
+        authentication_page()
+        return
+
     staff = user and user["role"] in ("admin", "librarian")
-    pages = ["Tra cứu sách"]
-    if user:
-        pages.append("Lịch sử mượn")
-    if staff:
-        pages.extend(["Thống kê", "Quản lý kho"])
-    page = st.radio("Điều hướng", pages, horizontal=True, label_visibility="collapsed")
-    if page == "Tra cứu sách":
+    with st.sidebar:
+        st.title("Thư viện KH&CNGD")
+        st.success(f"Xin chào, {user['full_name']}")
+        role_labels = {"admin": "Quản trị viên", "librarian": "Thủ thư", "reader": "Độc giả"}
+        st.caption(f"{user['member_code']} · {role_labels.get(user['role'], user['role'])}")
+        if st.button("Đăng xuất", use_container_width=True):
+            st.session_state.pop("user_id", None)
+            st.session_state.pop("app_navigation", None)
+            st.session_state.pop("selected_book_ids", None)
+            st.rerun()
+        st.divider()
+        if staff:
+            pages = ["Trang quản trị", "Quản lý kho", "Phiếu mượn"]
+        else:
+            pages = ["Thư viện", "Lịch sử mượn"]
+        page = st.radio("Điều hướng", pages, key="app_navigation")
+
+    st.title("📚 Thư viện Khoa Khoa học và Công nghệ Giáo dục")
+    if page == "Thư viện":
         catalog_page(user)
     elif page == "Lịch sử mượn":
         circulation_page(user)
-    elif page == "Thống kê":
+    elif page == "Trang quản trị":
         dashboard_page()
         st.subheader("Phiếu mượn và trả")
         circulation_page(user)
     elif page == "Quản lý kho":
         book_management_page()
+    elif page == "Phiếu mượn":
+        circulation_page(user)
 
 
 if __name__ == "__main__":
