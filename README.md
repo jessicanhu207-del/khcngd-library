@@ -24,7 +24,7 @@ Trên Streamlit Cloud, không bật `LIBRARY_DEMO_MODE` và không đưa `ADMIN0
 
 ## Thư viện và giao diện
 
-Trang thư viện có mục lục chuyên ngành kèm số lượng đầu sách, tìm kiếm theo tên/tác giả/mã, bộ lọc tình trạng kho, thông tin chi tiết sách và đăng ký mượn tối đa 3 cuốn. Giao diện dùng màu vàng pastel/hồng baby, nhãn trang trí, hiệu ứng thẻ sách và font Be Vietnam Pro (có font hệ thống dự phòng).
+Trang thư viện có mục lục chuyên ngành kèm số lượng đầu sách, tìm kiếm theo tên/tác giả/mã, bộ lọc tình trạng kho, thông tin chi tiết sách và đăng ký mượn tối đa 3 cuốn. Giao diện dùng vàng nắng/hồng dâu tương phản rõ, Nunito hỗ trợ tiếng Việt, nhãn trang trí, thẻ sách nền trắng và hiệu ứng di chuột.
 
 ## Triển khai Streamlit Community Cloud
 
