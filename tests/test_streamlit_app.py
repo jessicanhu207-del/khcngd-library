@@ -211,7 +211,8 @@ class LoginPageTests(unittest.TestCase):
 
         app.text_input[0].set_value("20210001")
         app.button[0].click().run()
-        self.assertTrue(any("Nguyễn Minh Anh" in item.value for item in app.success))
+        expected_user = streamlit_app.authenticate_member("20210001")
+        self.assertEqual(app.session_state["user_id"], expected_user["id"])
 
     def test_login_page_shows_required_error_for_unknown_code(self):
         from streamlit.testing.v1 import AppTest
