@@ -21,16 +21,16 @@ STATUSES = {
 }
 
 def setup_ui():
-    st.set_page_config(page_title="Thư viện KH&CNGD", page_icon="📚", layout="wide")
+    st.set_page_config(page_title="Thư viện KH&CNGD", layout="wide")
     st.markdown(
         """
         <style>
         @import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800;900&display=swap');
-        html, body, [class*="st-"], button, input, textarea, select {
+        html, body, [class*="st-"]:not([data-testid="stIconMaterial"]):not([data-testid="stIconMaterial"] *):not([class*="material-symbols"]), button, input, textarea, select {
           font-family: "Nunito", "Segoe UI", sans-serif !important;
           color: #451A03;
         }
-        .stApp { background: #FEF9C3; }
+        .stApp { background: #FFFBEB; }
         [data-testid="stHeader"] { background: rgba(255, 251, 235, .96); }
         [data-testid="stMainBlockContainer"] { padding-top: 2rem; padding-bottom: 3rem; }
         h1, h2, h3, h4 {
@@ -97,11 +97,11 @@ def setup_ui():
         [data-testid="stTextInput"] input,
         [data-testid="stTextArea"] textarea,
         [data-testid="stSelectbox"] [data-baseweb="select"] > div {
-          color:#111111 !important; background:#FFFFFF !important;
+          color:#451A03 !important; background:#FFFFFF !important;
           border:2px solid #EC4899 !important; border-radius:12px !important;
           min-height:48px;
         }
-        .stButton > button, [data-testid="stFormSubmitButton"] > button {
+        [data-testid="stSelectbox"] [role="group"] { color:#451A03 !important; background:#FFFFFF !important; border:2px solid #EC4899 !important; border-radius:12px !important; min-height:48px; } [data-testid="stSelectbox"] [data-baseweb="select"] span, [data-testid="stSelectbox"] [data-baseweb="select"] input { color:#451A03 !important; } [data-testid="stSelectbox"] input[role="combobox"] { color:#451A03 !important; background:transparent !important; border:0 !important; } [data-testid="stSelectbox"] [data-baseweb="select"] input::placeholder, [data-testid="stTextInput"] input::placeholder { color:#6B7280 !important; opacity:1; } [data-baseweb="popover"], [data-baseweb="menu"], [role="listbox"] { background:#FFFFFF !important; color:#451A03 !important; } [data-baseweb="menu"] [role="option"], [role="listbox"] [role="option"] { background:#FFFFFF !important; color:#451A03 !important; } [data-baseweb="menu"] [role="option"]:hover, [role="listbox"] [role="option"]:hover { background:#FCE7F3 !important; color:#451A03 !important; } .stButton > button, [data-testid="stFormSubmitButton"] > button {
           color:#FFFFFF !important; background:#EC4899 !important;
           border:2px solid #EC4899 !important; border-radius:14px;
           min-height:48px; font-weight:900;
@@ -311,9 +311,9 @@ def get_user():
 
 def authentication_page():
     st.markdown(
-        '<div class="hero"><div class="sticker-row">'
-        '<span class="sticker">🌼 Tri thức mỗi ngày</span>'
-        '<span class="sticker">📚 Góc học tập KH&CNGD</span></div>'
+        '<div class="hero">'
+        
+        
         '<small>THƯ VIỆN KHOA KH&CNGD</small>'
         '<h1>Không gian tri thức dành cho người học</h1>'
         '<p>Nhập mã đã có trong danh sách của khoa để tiếp tục.</p></div>',
@@ -321,14 +321,14 @@ def authentication_page():
     )
     _, form_column, _ = st.columns([1, 1.5, 1])
     with form_column:
-        st.subheader("🌷 Đăng nhập thư viện")
+        st.subheader("Đăng nhập thư viện")
         with st.form("login_form"):
             member_code = st.text_input(
                 "Mã số sinh viên / mã cán bộ",
                 placeholder="Nhập MSSV hoặc MCB",
             )
             submitted = st.form_submit_button(
-                "🌸 Đăng nhập", type="primary", use_container_width=True
+                "Đăng nhập", type="primary", use_container_width=True
             )
         if submitted:
             user = authenticate_member(member_code)
@@ -403,9 +403,9 @@ def create_borrow_request(user_id, book_ids):
 
 def catalog_page(user):
     st.markdown(
-        '<div class="hero"><div class="sticker-row">'
-        '<span class="sticker">✨ Chọn sách yêu thích</span>'
-        '<span class="sticker">🌸 Học tập thật vui</span></div>'
+        '<div class="hero">'
+        
+        
         '<small>TRUNG TÂM HỌC LIỆU · KH&CNGD</small>'
         '<h1>Khám phá tri thức phục vụ học tập</h1>'
         '<p>Tài liệu về Công nghệ giáo dục, Quản lý giáo dục, Tâm lý học và Phương pháp giảng dạy.</p></div>',
@@ -416,26 +416,26 @@ def catalog_page(user):
     total_titles = sum(category["book_count"] for category in categories)
     category_options = [None] + [category["id"] for category in categories]
     with st.sidebar:
-        st.subheader("📑 Mục lục chuyên ngành")
+        st.subheader("Mục lục chuyên ngành")
         category_id = st.radio(
             "Danh mục",
             category_options,
             format_func=lambda selected: (
-                f"📚 Tất cả đầu sách ({total_titles})"
+                f"Tất cả đầu sách ({total_titles})"
                 if selected is None
-                else f"🌸 {category_by_id[selected]['name']} ({category_by_id[selected]['book_count']})"
+                else f"{category_by_id[selected]['name']} ({category_by_id[selected]['book_count']})"
             ),
             key="catalog_category",
             label_visibility="collapsed",
         )
     search_col, availability_col = st.columns([4, 1])
     search = search_col.text_input(
-        "🔍 Tìm kiếm sách",
+        "Tìm kiếm sách",
         placeholder="Nhập tên sách, tác giả hoặc mã sách...",
         key="catalog_search",
     )
     availability_label = availability_col.selectbox(
-        "📦 Tình trạng kho",
+        "Tình trạng kho",
         ["Tất cả", "Còn sách", "Hết sách"],
         key="catalog_availability",
     )
@@ -445,26 +445,26 @@ def catalog_page(user):
         "Hết sách": "unavailable",
     }[availability_label]
     books = search_books(search, category_id, availability)
-    st.subheader(f"📚 Danh sách sách · {len(books)} đầu sách")
+    st.subheader(f"Danh sách sách · {len(books)} đầu sách")
 
     selected_ids = set(st.session_state.get("selected_book_ids", []))
     if user and user["role"] == "reader" and selected_ids:
-        st.info(f"💖 Đã chọn {len(selected_ids)} cuốn (tối đa 3 cuốn mỗi phiếu).")
+        st.info(f"Đã chọn {len(selected_ids)} cuốn (tối đa 3 cuốn mỗi phiếu).")
         submit_col, clear_col = st.columns([1, 5])
-        if submit_col.button("💌 Gửi phiếu đăng ký mượn", type="primary"):
+        if submit_col.button("Gửi phiếu đăng ký mượn", type="primary"):
             try:
                 create_borrow_request(user["id"], sorted(selected_ids))
                 st.session_state.selected_book_ids = []
-                st.success("✅ Đã gửi phiếu đăng ký mượn.")
+                st.success("Đã gửi phiếu đăng ký mượn.")
                 st.rerun()
             except ValueError as error:
-                st.error(f"⚠️ {error}")
-        if clear_col.button("🧹 Xóa lựa chọn"):
+                st.error(str(error))
+        if clear_col.button("Xóa lựa chọn"):
             st.session_state.selected_book_ids = []
             st.rerun()
 
     if not books:
-        st.info("🔍 Không tìm thấy đầu sách phù hợp với tiêu chí đã chọn.")
+        st.info("Không tìm thấy đầu sách phù hợp với tiêu chí đã chọn.")
         return
     columns = st.columns(3)
     for index, book in enumerate(books):
@@ -479,13 +479,13 @@ def catalog_page(user):
                         'font-size:52px">📖</div>',
                         unsafe_allow_html=True,
                     )
-                st.caption(f"🌸 {book['category_name']}")
+                st.caption(f"{book['category_name']}")
                 st.subheader(book["title"])
-                st.write(f"**✍️ Tác giả:** {book['author']}")
+                st.write(f"**Tác giả:** {book['author']}")
                 st.write(
-                    f"**📦 Còn trong kho:** {book['available_copies']} / {book['total_copies']}"
+                    f"**Còn trong kho:** {book['available_copies']} / {book['total_copies']}"
                 )
-                with st.expander("✨ Xem chi tiết"):
+                with st.expander("Xem chi tiết"):
                     st.write(f"**Mã sách:** {book['book_code']}")
                     if book["isbn"]:
                         st.write(f"**ISBN:** {book['isbn']}")
@@ -496,17 +496,17 @@ def catalog_page(user):
                     st.write(book["description"] or "Chưa có mô tả cho đầu sách này.")
                 if user and user["role"] == "reader":
                     if book["available_copies"] < 1:
-                        st.button("📕 Đã hết sách", key=f"borrow_{book['id']}", disabled=True)
+                        st.button("Đã hết sách", key=f"borrow_{book['id']}", disabled=True)
                     else:
                         is_selected = book["id"] in selected_ids
                         if st.button(
-                            "💗 Bỏ khỏi phiếu" if is_selected else "💖 Đăng ký mượn",
+                            "Bỏ khỏi phiếu" if is_selected else "Đăng ký mượn",
                             key=f"borrow_{book['id']}",
                         ):
                             if is_selected:
                                 selected_ids.remove(book["id"])
                             elif len(selected_ids) >= 3:
-                                st.warning("⚠️ Mỗi phiếu mượn tối đa 3 cuốn.")
+                                st.warning("Mỗi phiếu mượn tối đa 3 cuốn.")
                             else:
                                 selected_ids.add(book["id"])
                             st.session_state.selected_book_ids = sorted(selected_ids)
@@ -541,7 +541,7 @@ def records_for_user(user):
 def circulation_page(user):
     records = records_for_user(user)
     if not records:
-        st.info("📭 Chưa có phiếu mượn.")
+        st.info("Chưa có phiếu mượn.")
         return
     for record in records:
         books = ", ".join(book["title"] for book in record["details"])
@@ -553,11 +553,11 @@ def circulation_page(user):
             col3.markdown(f"**{STATUSES.get(record['status'], record['status'])}**")
             col3.caption(f"Hẹn trả: {due[:10] if due else 'Chưa duyệt'}")
             if user["role"] in ("admin", "librarian") and record["status"] == "requested":
-                if col3.button("✅ Duyệt phiếu", key=f"approve_{record['id']}"):
+                if col3.button("Duyệt phiếu", key=f"approve_{record['id']}"):
                     approve_record(record["id"])
                     st.rerun()
             elif user["role"] in ("admin", "librarian") and record["status"] in ("borrowing", "overdue"):
-                if col3.button("📥 Xác nhận trả", key=f"return_{record['id']}"):
+                if col3.button("Xác nhận trả", key=f"return_{record['id']}"):
                     return_record(record["id"])
                     st.rerun()
             if record.get("full_name"):
@@ -620,7 +620,7 @@ def dashboard_page():
             db.execute("SELECT COUNT(*) FROM borrow_records WHERE status='requested'").fetchone()[0],
         ]
     cols = st.columns(4)
-    labels = ["📚 Tổng đầu sách", "📖 Đang mượn", "⏰ Phiếu quá hạn", "💌 Chờ duyệt"]
+    labels = ["Tổng đầu sách", "Đang mượn", "Phiếu quá hạn", "Chờ duyệt"]
     for col, label, value in zip(cols, labels, metrics):
         col.metric(label, value)
 
@@ -632,19 +632,19 @@ def book_management_page():
             """SELECT b.*,c.name AS category_name FROM books b
                JOIN categories c ON c.id=b.category_id WHERE b.is_active=1 ORDER BY b.title"""
         ).fetchall()
-    with st.expander("➕ Thêm đầu sách"):
+    with st.expander("Thêm đầu sách"):
         with st.form("add_book"):
-            code = st.text_input("🏷️ Mã sách")
-            isbn = st.text_input("🔢 ISBN")
-            title = st.text_input("📚 Tên sách")
-            author = st.text_input("✍️ Tác giả")
-            category_id = st.selectbox("🌸 Chuyên ngành", categories, format_func=lambda c: c["name"])
-            publisher = st.text_input("🏛️ Nhà xuất bản")
-            year = st.number_input("📅 Năm xuất bản", min_value=0, max_value=2200, value=2025)
-            copies = st.number_input("📦 Số lượng", min_value=1, value=1)
-            description = st.text_area("📝 Mô tả")
-            cover = st.text_input("🖼️ URL ảnh bìa")
-            submitted = st.form_submit_button("➕ Thêm sách", type="primary")
+            code = st.text_input("Mã sách")
+            isbn = st.text_input("ISBN")
+            title = st.text_input("Tên sách")
+            author = st.text_input("Tác giả")
+            category_id = st.selectbox("Chuyên ngành", categories, format_func=lambda c: c["name"])
+            publisher = st.text_input("Nhà xuất bản")
+            year = st.number_input("Năm xuất bản", min_value=0, max_value=2200, value=2025)
+            copies = st.number_input("Số lượng", min_value=1, value=1)
+            description = st.text_area("Mô tả")
+            cover = st.text_input("URL ảnh bìa")
+            submitted = st.form_submit_button("Thêm sách", type="primary")
         if submitted:
             try:
                 with connect() as db:
@@ -656,10 +656,10 @@ def book_management_page():
                          publisher.strip() or None, int(year) or None, description.strip() or None,
                          cover.strip() or None, int(copies), int(copies), category_id["id"]),
                     )
-                st.success("✅ Đã thêm sách.")
+                st.success("Đã thêm sách.")
                 st.rerun()
             except sqlite3.IntegrityError:
-                st.error("⚠️ Mã sách hoặc ISBN đã tồn tại; hãy kiểm tra dữ liệu.")
+                st.error("Mã sách hoặc ISBN đã tồn tại; hãy kiểm tra dữ liệu.")
     st.dataframe(
         [
             {
@@ -677,28 +677,28 @@ def book_management_page():
     if books:
         books_by_id = {book["id"]: book for book in books}
         selected_id = st.selectbox(
-            "📚 Chọn sách để sửa hoặc xóa",
+            "Chọn sách để sửa hoặc xóa",
             list(books_by_id),
             format_func=lambda book_id: books_by_id[book_id]["title"],
         )
         selected = books_by_id[selected_id]
         with st.form(f"edit_book_{selected['id']}"):
-            title = st.text_input("📚 Tên sách", value=selected["title"])
-            author = st.text_input("✍️ Tác giả", value=selected["author"])
+            title = st.text_input("Tên sách", value=selected["title"])
+            author = st.text_input("Tác giả", value=selected["author"])
             total = st.number_input(
-                "📦 Tổng số bản", min_value=1,
+                "Tổng số bản", min_value=1,
                 value=max(1, selected["total_copies"]), key=f"total_{selected['id']}"
             )
             category = st.selectbox(
-                "🌸 Chuyên ngành", categories,
+                "Chuyên ngành", categories,
                 index=next(i for i, item in enumerate(categories) if item["id"] == selected["category_id"]),
                 format_func=lambda c: c["name"],
             )
-            save = st.form_submit_button("💾 Lưu thay đổi")
+            save = st.form_submit_button("Lưu thay đổi")
         if save:
             borrowed = selected["total_copies"] - selected["available_copies"]
             if total < borrowed:
-                st.error("⚠️ Tổng số bản không thể nhỏ hơn số đang được mượn.")
+                st.error("Tổng số bản không thể nhỏ hơn số đang được mượn.")
             else:
                 with connect() as db:
                     db.execute(
@@ -707,9 +707,9 @@ def book_management_page():
                         (title.strip(), author.strip(), int(total), int(total)-borrowed,
                          category["id"], selected["id"]),
                     )
-                st.success("✅ Đã cập nhật sách.")
+                st.success("Đã cập nhật sách.")
                 st.rerun()
-        if st.button("🗑️ Xóa sách đã chọn", key=f"delete_{selected['id']}"):
+        if st.button("Xóa sách đã chọn", key=f"delete_{selected['id']}"):
             with connect() as db:
                 active = db.execute(
                     """SELECT 1 FROM borrow_details d JOIN borrow_records r ON r.id=d.borrow_record_id
@@ -720,7 +720,7 @@ def book_management_page():
                     db.execute("UPDATE books SET is_active=0 WHERE id=?", (selected["id"],))
                 else:
                     db.execute("DELETE FROM books WHERE id=?", (selected["id"],))
-            st.success("✅ Đã xóa hoặc ẩn đầu sách.")
+            st.success("Đã xóa hoặc ẩn đầu sách.")
             st.rerun()
 
 
@@ -734,19 +734,19 @@ def main():
 
     staff = user and user["role"] in ("admin", "librarian")
     with st.sidebar:
-        st.title("📚 Thư viện KH&CNGD")
+        st.title("Thư viện KH&CNGD")
         role_labels = {"admin": "Quản trị viên", "librarian": "Thủ thư", "reader": "Độc giả"}
         display_name = html.escape(user["full_name"])
         display_code = html.escape(user["member_code"])
         display_role = html.escape(role_labels.get(user["role"], user["role"]))
         st.markdown(
             '<div class="sidebar-welcome">'
-            f'👋 Xin chào, {display_name}'
-            f'<span class="sidebar-member">🎓 {display_code} · {display_role}</span>'
+            f'Xin chào, {display_name}'
+            f'<span class="sidebar-member">{display_code} · {display_role}</span>'
             '</div>',
             unsafe_allow_html=True,
         )
-        if st.button("🚪 Đăng xuất", use_container_width=True):
+        if st.button("Đăng xuất", use_container_width=True):
             st.session_state.pop("user_id", None)
             st.session_state.pop("app_navigation", None)
             st.session_state.pop("selected_book_ids", None)
@@ -756,7 +756,7 @@ def main():
             pages = ["Trang quản trị", "Quản lý kho", "Phiếu mượn"]
         else:
             pages = ["Thư viện", "Lịch sử mượn"]
-        page = st.radio("🧭 Điều hướng", pages, key="app_navigation")
+        page = st.radio("Điều hướng", pages, key="app_navigation")
 
     st.title("📚 Thư viện Khoa Khoa học và Công nghệ Giáo dục")
     if page == "Thư viện":
@@ -765,7 +765,7 @@ def main():
         circulation_page(user)
     elif page == "Trang quản trị":
         dashboard_page()
-        st.subheader("💌 Phiếu mượn và trả")
+        st.subheader("Phiếu mượn và trả")
         circulation_page(user)
     elif page == "Quản lý kho":
         book_management_page()
