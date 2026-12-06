@@ -81,17 +81,17 @@ def setup_ui():
           background:#FFFFFF; border:2px solid #F472B6; border-radius:20px;
           padding:24px; box-shadow:0 12px 28px rgba(157,23,77,.12);
         }
-        [data-testid="stVerticalBlockBorderWrapper"] {
+        [data-testid="stColumn"] [data-testid="stLayoutWrapper"] > [data-testid="stVerticalBlock"] {
           background:#FFFFFF !important; border:2px solid #F472B6 !important;
           border-radius:16px !important; padding:10px;
           box-shadow:0 5px 14px rgba(157,23,77,.1);
           transition:transform .22s ease, box-shadow .22s ease;
         }
-        [data-testid="stVerticalBlockBorderWrapper"]:hover {
+        [data-testid="stColumn"] [data-testid="stLayoutWrapper"] > [data-testid="stVerticalBlock"]:hover {
           transform:translateY(-6px) scale(1.01);
           box-shadow:0 15px 28px rgba(236,72,153,.28);
         }
-        [data-testid="stVerticalBlockBorderWrapper"] > div {
+        [data-testid="stColumn"] [data-testid="stLayoutWrapper"] > [data-testid="stVerticalBlock"] > div {
           background:#FFFFFF !important; border:0 !important; border-radius:14px;
         }
         [data-testid="stTextInput"] input,
@@ -139,7 +139,7 @@ def setup_ui():
         [data-testid="stHorizontalBlock"] { gap:1.15rem; }
         @media (max-width: 700px) {
           .hero { padding:22px 20px; }
-          [data-testid="stVerticalBlockBorderWrapper"] { padding:7px; }
+          [data-testid="stColumn"] [data-testid="stLayoutWrapper"] > [data-testid="stVerticalBlock"] { padding:7px; }
         }
         </style>
         """,
