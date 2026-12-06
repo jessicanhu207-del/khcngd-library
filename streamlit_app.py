@@ -1,7 +1,4 @@
-import hashlib
-import hmac
 import os
-import secrets
 import sqlite3
 from contextlib import contextmanager
 from datetime import datetime, timedelta
@@ -9,6 +6,8 @@ from pathlib import Path
 
 import streamlit as st
 from streamlit.errors import StreamlitSecretNotFoundError
+
+from seed import seed_demo_users
 
 ROOT = Path(__file__).resolve().parent
 DB_PATH = Path(os.environ.get("LIBRARY_DB_PATH", ROOT / "streamlit_library.db"))
@@ -25,21 +24,65 @@ def setup_ui():
     st.markdown(
         """
         <style>
-        .stApp { background: #fffafb; }
-        [data-testid="stHeader"] { background: rgba(255,255,255,.86); }
-        h1, h2, h3 { color: #71364e; }
+        @import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap');
+        html, body, [class*="st-"], button, input, textarea, select {
+          font-family: "Be Vietnam Pro", "Segoe UI", sans-serif !important;
+        }
+        .stApp { background: linear-gradient(180deg, #fff8dc 0%, #fffdf6 62%, #fffafc 100%); }
+        [data-testid="stHeader"] { background: rgba(255, 253, 246, .88); }
+        h1, h2, h3 { color: #75435b; letter-spacing: -.025em; }
+        h1 { font-weight: 800; }
+        h2, h3 { font-weight: 700; }
+        p, label, li, .stCaption { color: #62545a; line-height: 1.65; }
+        [data-testid="stSidebar"] {
+          background: linear-gradient(180deg, #fff0f4 0%, #fff8e4 100%);
+          border-right: 1px solid #f3dbe3;
+        }
         [data-testid="stMetric"] {
-          background: white; border: 1px solid #efdee5; padding: 18px;
-          border-radius: 14px;
+          background: #fff0f4; border: 1px solid #f1d8e1; padding: 18px;
+          border-radius: 18px; box-shadow: 0 8px 22px rgba(117, 67, 91, .07);
         }
         .hero {
-          background: linear-gradient(120deg,#fdeaf1,#fff);
-          border: 1px solid #efdee5; border-radius: 22px;
-          padding: 30px 34px; margin-bottom: 20px;
+          background: linear-gradient(120deg, #fff0bd 0%, #fff7db 48%, #ffeaf2 100%);
+          border: 1px solid #f1dfbf; border-radius: 26px;
+          padding: 30px 34px; margin-bottom: 24px;
+          box-shadow: 0 12px 30px rgba(117, 67, 91, .08);
         }
-        .hero small { color:#a93d69; letter-spacing:.14em; font-weight:800; }
-        .hero h1 { margin:8px 0; font-family:Georgia,serif; }
-        .hero p { color:#75676d; margin-bottom:0; }
+        .hero small { color:#a34d72; letter-spacing:.12em; font-weight:800; }
+        .hero h1 { margin:10px 0 8px; }
+        .hero p { color:#685a60; margin-bottom:0; }
+        .sticker-row { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px; }
+        .sticker {
+          display:inline-flex; align-items:center; gap:5px; padding:5px 11px;
+          color:#8d4a68; background:#fffafd; border:1px solid #f2d5df;
+          border-radius:999px; font-size:.78rem; font-weight:700;
+          box-shadow:0 3px 8px rgba(117,67,91,.08);
+        }
+        [data-testid="stForm"] {
+          background:linear-gradient(145deg,#fff0f5,#fff8fa);
+          border:1px solid #f1d6e0; border-radius:24px;
+          padding:24px; box-shadow:0 14px 34px rgba(117,67,91,.11);
+        }
+        [data-testid="stVerticalBlockBorderWrapper"] {
+          border-radius:20px; transition:transform .22s ease, box-shadow .22s ease;
+        }
+        [data-testid="stVerticalBlockBorderWrapper"]:hover {
+          transform:translateY(-4px); box-shadow:0 14px 28px rgba(117,67,91,.13);
+        }
+        [data-testid="stVerticalBlockBorderWrapper"] > div {
+          background:linear-gradient(155deg,#fff0f5 0%,#fff8fa 100%);
+          border-color:#f1d6e0; border-radius:20px;
+        }
+        [data-testid="stTextInput"] input {
+          border-radius:12px; border-color:#ecd8df; background:#fffdfd;
+        }
+        .stButton > button, [data-testid="stFormSubmitButton"] > button {
+          border-radius:13px; font-weight:700; transition:transform .18s ease, box-shadow .18s ease;
+        }
+        .stButton > button:hover, [data-testid="stFormSubmitButton"] > button:hover {
+          transform:translateY(-2px); box-shadow:0 7px 15px rgba(117,67,91,.13);
+        }
+        [data-testid="stHorizontalBlock"] { gap:1.15rem; }
         </style>
         """,
         unsafe_allow_html=True,
@@ -59,54 +102,17 @@ def connect():
         connection.close()
 
 
-def hash_password(password, salt=None):
-    salt = salt or secrets.token_hex(16)
-    digest = hashlib.pbkdf2_hmac("sha256", password.encode(), salt.encode(), 150_000).hex()
-    return salt + "$" + digest
-
-
-def verify_password(password, encoded):
-    try:
-        salt, expected = encoded.split("$", 1)
-        actual = hashlib.pbkdf2_hmac("sha256", password.encode(), salt.encode(), 150_000).hex()
-        return hmac.compare_digest(actual, expected)
-    except (ValueError, AttributeError):
-        return False
-
-
-def authenticate_member(member_code, password):
+def authenticate_member(member_code):
+    normalized_code = member_code.strip().upper()
+    if not normalized_code:
+        return None
     with connect() as db:
         row = db.execute(
-            """SELECT id,member_code,full_name,email,role,member_type,password_hash
-               FROM users WHERE UPPER(member_code)=UPPER(?) AND is_active=1""",
-            (member_code.strip(),),
+            """SELECT id,member_code,full_name,email,role,member_type
+               FROM users WHERE UPPER(member_code)=? AND is_active=1""",
+            (normalized_code,),
         ).fetchone()
-    if not row or not verify_password(password, row["password_hash"]):
-        return None
-    user = dict(row)
-    user.pop("password_hash")
-    return user
-
-
-def register_reader(member_code, full_name, email, member_type, password):
-    member_code = member_code.strip().upper()
-    full_name = full_name.strip()
-    email = email.strip().lower()
-    if not all((member_code, full_name, email, password)):
-        raise ValueError("Vui lòng nhập đầy đủ các trường bắt buộc.")
-    if "@" not in email or "." not in email.rsplit("@", 1)[-1]:
-        raise ValueError("Email không hợp lệ.")
-    if member_type not in ("student", "lecturer"):
-        raise ValueError("Loại độc giả không hợp lệ.")
-    if len(password) < 8:
-        raise ValueError("Mật khẩu phải có ít nhất 8 ký tự.")
-    with connect() as db:
-        cursor = db.execute(
-            """INSERT INTO users(member_code,full_name,email,password_hash,role,member_type)
-               VALUES(?,?,?,?, 'reader', ?)""",
-            (member_code, full_name, email, hash_password(password), member_type),
-        )
-        return cursor.lastrowid
+    return dict(row) if row else None
 
 
 def initialize():
@@ -119,7 +125,6 @@ def initialize():
               member_code TEXT NOT NULL UNIQUE,
               full_name TEXT NOT NULL,
               email TEXT NOT NULL UNIQUE,
-              password_hash TEXT NOT NULL,
               role TEXT NOT NULL CHECK(role IN ('admin','librarian','reader')),
               member_type TEXT NOT NULL CHECK(member_type IN ('student','lecturer','staff')),
               is_active INTEGER NOT NULL DEFAULT 1
@@ -163,6 +168,13 @@ def initialize():
             );
             """
         )
+        user_columns = {
+            row["name"] for row in db.execute("PRAGMA table_info(users)").fetchall()
+        }
+        if "password_hash" in user_columns:
+            db.execute("UPDATE users SET is_active=0")
+            db.execute("ALTER TABLE users DROP COLUMN password_hash")
+
         categories = [
             ("Công nghệ giáo dục", "Ứng dụng công nghệ số, học liệu số và môi trường học tập."),
             ("Quản lý giáo dục", "Quản trị nhà trường, chính sách và hoạt động giáo dục."),
@@ -205,23 +217,17 @@ def initialize():
                        VALUES(?,?,?,?,?,?,?,?,?,?)""",
                     (code, isbn, title, author, publisher, year, description, copies, copies, category_id),
                 )
-        # Provision a librarian through Streamlit Cloud Secrets; no public default password.
+
         try:
-            admin_password = st.secrets.get("LIBRARY_ADMIN_PASSWORD", "")
-            admin_email = st.secrets.get("LIBRARY_ADMIN_EMAIL", "thuthu@khcngd.edu.vn")
-            admin_code = st.secrets.get("LIBRARY_ADMIN_CODE", "CB-THU-THU")
+            admin_code = st.secrets.get("LIBRARY_ADMIN_CODE", "")
         except StreamlitSecretNotFoundError:
-            admin_password = os.environ.get("LIBRARY_ADMIN_PASSWORD", "")
-            admin_email = os.environ.get("LIBRARY_ADMIN_EMAIL", "thuthu@khcngd.edu.vn")
-            admin_code = os.environ.get("LIBRARY_ADMIN_CODE", "CB-THU-THU")
-        if admin_password and not db.execute(
-            "SELECT 1 FROM users WHERE role IN ('admin','librarian') LIMIT 1"
-        ).fetchone():
-            db.execute(
-                """INSERT INTO users(member_code,full_name,email,password_hash,role,member_type)
-                   VALUES(?,?,?,?, 'admin','staff')""",
-                (admin_code.strip().upper(), "Thủ thư KH&CNGD", admin_email.lower(), hash_password(admin_password)),
-            )
+            admin_code = os.environ.get("LIBRARY_ADMIN_CODE", "")
+        demo_admin_enabled = os.environ.get("LIBRARY_DEMO_MODE", "").strip() == "1"
+        seed_demo_users(
+            db,
+            include_demo_admin=demo_admin_enabled,
+            admin_code=admin_code,
+        )
 
 
 def mark_overdue(db):
@@ -247,62 +253,31 @@ def get_user():
 
 def authentication_page():
     st.markdown(
-        '<div class="hero"><small>THƯ VIỆN KHOA KH&CNGD</small>'
+        '<div class="hero"><div class="sticker-row">'
+        '<span class="sticker">🌼 Tri thức mỗi ngày</span>'
+        '<span class="sticker">📚 Góc học tập KH&CNGD</span></div>'
+        '<small>THƯ VIỆN KHOA KH&CNGD</small>'
         '<h1>Không gian tri thức dành cho người học</h1>'
-        '<p>Đăng nhập bằng mã sinh viên hoặc mã cán bộ để tra cứu và đăng ký mượn tài liệu.</p></div>',
+        '<p>Nhập mã đã có trong danh sách của khoa để tiếp tục.</p></div>',
         unsafe_allow_html=True,
     )
-    _, form_column, _ = st.columns([1, 1.15, 1])
+    _, form_column, _ = st.columns([1, 1.1, 1])
     with form_column:
-        login_tab, register_tab = st.tabs(["Đăng nhập", "Đăng ký độc giả"])
-        with login_tab:
-            st.subheader("Chào mừng bạn trở lại")
-            with st.form("login_form"):
-                member_code = st.text_input(
-                    "Mã số sinh viên / mã cán bộ",
-                    placeholder="Ví dụ: SV2026001 hoặc CB-THU-THU",
-                )
-                password = st.text_input("Mật khẩu", type="password")
-                submitted = st.form_submit_button("Đăng nhập", type="primary", use_container_width=True)
-            if submitted:
-                user = authenticate_member(member_code, password)
-                if user:
-                    st.session_state.user_id = user["id"]
-                    st.rerun()
-                st.error("Mã số hoặc mật khẩu không chính xác, hoặc tài khoản đã bị khóa.")
-        with register_tab:
-            st.subheader("Tạo tài khoản độc giả")
-            with st.form("register_form"):
-                member_code = st.text_input("Mã số sinh viên / mã cán bộ")
-                full_name = st.text_input("Họ và tên")
-                email = st.text_input("Email")
-                member_type = st.selectbox(
-                    "Đối tượng",
-                    ["student", "lecturer"],
-                    format_func=lambda value: {
-                        "student": "Sinh viên",
-                        "lecturer": "Giảng viên",
-                    }[value],
-                )
-                password = st.text_input("Mật khẩu (tối thiểu 8 ký tự)", type="password")
-                confirm_password = st.text_input("Nhập lại mật khẩu", type="password")
-                submitted = st.form_submit_button(
-                    "Tạo tài khoản", type="primary", use_container_width=True
-                )
-            if submitted:
-                if password != confirm_password:
-                    st.error("Mật khẩu nhập lại không khớp.")
-                else:
-                    try:
-                        user_id = register_reader(
-                            member_code, full_name, email, member_type, password
-                        )
-                        st.session_state.user_id = user_id
-                        st.rerun()
-                    except ValueError as error:
-                        st.error(str(error))
-                    except sqlite3.IntegrityError:
-                        st.error("Mã số hoặc email đã được đăng ký.")
+        st.subheader("🌷 Đăng nhập thư viện")
+        with st.form("login_form"):
+            member_code = st.text_input(
+                "Mã số sinh viên / mã cán bộ",
+                placeholder="Nhập MSSV hoặc MCB",
+            )
+            submitted = st.form_submit_button(
+                "Đăng nhập", type="primary", use_container_width=True
+            )
+        if submitted:
+            user = authenticate_member(member_code)
+            if user:
+                st.session_state.user_id = user["id"]
+                st.rerun()
+            st.error("Mã số không thuộc danh sách của khoa KH&CNGD")
 
 
 def list_categories_with_counts():
@@ -370,7 +345,10 @@ def create_borrow_request(user_id, book_ids):
 
 def catalog_page(user):
     st.markdown(
-        '<div class="hero"><small>TRUNG TÂM HỌC LIỆU · KH&CNGD</small>'
+        '<div class="hero"><div class="sticker-row">'
+        '<span class="sticker">✨ Chọn sách yêu thích</span>'
+        '<span class="sticker">🌸 Học tập thật vui</span></div>'
+        '<small>TRUNG TÂM HỌC LIỆU · KH&CNGD</small>'
         '<h1>Khám phá tri thức phục vụ học tập</h1>'
         '<p>Tài liệu về Công nghệ giáo dục, Quản lý giáo dục, Tâm lý học và Phương pháp giảng dạy.</p></div>',
         unsafe_allow_html=True,

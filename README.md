@@ -1,33 +1,36 @@
 # Hệ thống mượn trả sách KH&CNGD
 
-Ứng dụng Streamlit dùng SQLite và tạo sẵn danh mục/sách mẫu. Độc giả đăng nhập bằng mã sinh viên/mã cán bộ cùng mật khẩu; mật khẩu được băm PBKDF2-SHA256 và trạng thái đăng nhập được giữ trong Streamlit session. Tài khoản đăng ký mới luôn có vai trò độc giả.
+Ứng dụng Streamlit dùng SQLite. Độc giả đăng nhập chỉ bằng MSSV/MCB đã có trong bảng `users`; không có trang đăng ký và không yêu cầu mật khẩu. Phiên đăng nhập được giữ bằng Streamlit session, sau đó ứng dụng phân quyền theo vai trò trong cơ sở dữ liệu.
 
-Trang thư viện có mục lục chuyên ngành kèm số lượng đầu sách, tìm kiếm theo tên/tác giả/mã, bộ lọc trạng thái kho và thẻ sách có thông tin chi tiết. Độc giả có thể chọn tối đa 3 đầu sách vào phiếu đăng ký mượn.
+## Mã mẫu
 
-## Chạy cục bộ
+Hai mã độc giả mẫu được tự tạo khi ứng dụng khởi động:
+
+| Mã | Vai trò |
+| --- | --- |
+| `20210001` | Sinh viên |
+| `GV001` | Giảng viên |
+
+Mã thủ thư `ADMIN01` chỉ có trong chế độ demo cục bộ. Chạy `python seed.py` để khởi tạo SQLite và tạo cả ba mã mẫu; sau đó chạy:
 
 ```powershell
 python -m pip install -r requirements.txt
 python -m streamlit run streamlit_app.py
 ```
 
-Mở URL được Streamlit hiển thị trong terminal.
+Trên Streamlit Cloud, không bật `LIBRARY_DEMO_MODE` và không đưa `ADMIN01` vào dữ liệu công khai. Để cấp quyền thủ thư, thêm `LIBRARY_ADMIN_CODE` trong **Manage app → Settings → Secrets** với một mã bí mật, khó đoán; mã này cấp quyền quản trị ngay khi đăng nhập nên không dùng MSSV/MCB thông thường. Không gửi mã bí mật qua chat.
 
-Để tạo thủ thư lần đầu, đặt `LIBRARY_ADMIN_PASSWORD` trong biến môi trường trước khi chạy. Mã cán bộ mặc định là `CB-THU-THU`; có thể tùy chỉnh bằng `LIBRARY_ADMIN_CODE` và email bằng `LIBRARY_ADMIN_EMAIL`. Trên Streamlit Community Cloud, thêm các giá trị này trong **App settings → Secrets**, ví dụ:
+Đăng nhập chỉ bằng mã là phù hợp với bản demo dùng dữ liệu mẫu. Trước khi dùng với danh sách nhà trường hoặc dữ liệu cá nhân thật, cần kết nối nguồn roster tin cậy và bảo vệ mã đăng nhập, đặc biệt quyền thủ thư. Ứng dụng hiện chưa tích hợp đồng bộ dữ liệu trực tiếp từ hệ thống nhà trường.
 
-```toml
-LIBRARY_ADMIN_EMAIL = "thuthu@khcngd.edu.vn"
-LIBRARY_ADMIN_CODE = "CB-THU-THU"
-LIBRARY_ADMIN_PASSWORD = "thay-bang-mat-khau-manh-rieng"
-```
+## Thư viện và giao diện
 
-Không đăng ký thủ thư qua biểu mẫu độc giả; hãy cấu hình mật khẩu quản trị trong Secrets trước khi khởi chạy ứng dụng lần đầu.
+Trang thư viện có mục lục chuyên ngành kèm số lượng đầu sách, tìm kiếm theo tên/tác giả/mã, bộ lọc tình trạng kho, thông tin chi tiết sách và đăng ký mượn tối đa 3 cuốn. Giao diện dùng màu vàng pastel/hồng baby, nhãn trang trí, hiệu ứng thẻ sách và font Be Vietnam Pro (có font hệ thống dự phòng).
 
 ## Triển khai Streamlit Community Cloud
 
-1. Tạo một repository GitHub công khai và đẩy mã nguồn dự án lên đó.
-2. Vào [share.streamlit.io](https://share.streamlit.io), đăng nhập bằng GitHub và chọn **Create app**.
-3. Chọn repository/branch và đặt `streamlit_app.py` làm Main file path.
-4. Thêm secrets cho tài khoản thủ thư, rồi triển khai. Streamlit sẽ cấp URL dạng `https://<ten-ung-dung>.streamlit.app`.
+1. Đẩy mã lên repository GitHub công khai đã kết nối với Streamlit Cloud.
+2. Chọn `streamlit_app.py` làm tệp khởi chạy.
+3. Nếu cần thủ thư, cấu hình `LIBRARY_ADMIN_CODE` trong Secrets bằng mã bí mật riêng; không bật chế độ demo admin trên ứng dụng công khai.
+4. Mỗi lần cập nhật nhánh triển khai, Streamlit Cloud sẽ tự khởi động lại ứng dụng.
 
-**Lưu ý dữ liệu:** SQLite trên Streamlit Community Cloud lưu trên hệ thống tệp của ứng dụng, không phù hợp làm kho dữ liệu bền vững cho dịch vụ sản xuất; dữ liệu có thể mất khi ứng dụng được khởi tạo lại. Hãy cấu hình cơ sở dữ liệu lưu trữ bên ngoài trước khi dùng cho dữ liệu nghiệp vụ thật.
+**Lưu ý dữ liệu:** SQLite trên Streamlit Community Cloud có thể mất dữ liệu khi ứng dụng được khởi tạo lại; không dùng làm kho dữ liệu bền vững cho vận hành thật. Hãy chuyển sang cơ sở dữ liệu lưu trữ bền vững trước khi nhập danh sách thành viên hoặc dữ liệu mượn trả thực tế.
