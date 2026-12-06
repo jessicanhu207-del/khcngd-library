@@ -120,20 +120,20 @@ def setup_ui():
           color:#9D174D !important; background:#FDE7F3 !important;
           border-color:#DB2777 !important;
         }
-        [data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] > label {
+        [data-testid="stSidebar"] .stButton > button p, [data-testid="stSidebar"] .stButton > button span { color:#9D174D !important; } [data-testid="stSidebar"] [data-testid="stRadio"] [data-testid="stRadioOption"] {
           display:flex; align-items:center; margin:7px 0; padding:10px 12px;
           background:#FFFFFF; border:2px solid #F472B6; border-radius:14px;
           min-height:44px; transition:background .16s ease, transform .16s ease;
         }
-        [data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] > label:hover {
+        [data-testid="stSidebar"] [data-testid="stRadio"] [data-testid="stRadioOption"]:hover {
           background:#FBCFE8;
         }
-        [data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] > label:has(input:checked) {
+        [data-testid="stSidebar"] [data-testid="stRadio"] [data-testid="stRadioOption"][data-selected="true"] {
           background:#DB2777 !important; border-color:#DB2777 !important;
           color:#FFFFFF !important;
         }
-        [data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] > label:has(input:checked) p,
-        [data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] > label:has(input:checked) span {
+        [data-testid="stSidebar"] [data-testid="stRadio"] [data-testid="stRadioOption"][data-selected="true"] p,
+        [data-testid="stSidebar"] [data-testid="stRadio"] [data-testid="stRadioOption"][data-selected="true"] span {
           color:#FFFFFF !important; font-weight:900;
         }
         [data-testid="stHorizontalBlock"] { gap:1.15rem; }
