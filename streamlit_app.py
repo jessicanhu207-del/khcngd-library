@@ -107,7 +107,7 @@ def setup_ui():
           min-height:48px; font-weight:900;
           transition:transform .18s ease, box-shadow .18s ease, background .18s ease;
         }
-        .stButton > button:hover, [data-testid="stFormSubmitButton"] > button:hover {
+        .stButton > button p, [data-testid="stFormSubmitButton"] > button p, .stButton > button span, [data-testid="stFormSubmitButton"] > button span { color:#FFFFFF !important; font-weight:900; } .stButton > button:hover, [data-testid="stFormSubmitButton"] > button:hover {
           color:#FFFFFF !important; background:#F59E0B !important;
           border-color:#F59E0B !important; transform:translateY(-2px);
           box-shadow:0 7px 16px rgba(245,158,11,.3);
@@ -319,7 +319,7 @@ def authentication_page():
         '<p>Nhập mã đã có trong danh sách của khoa để tiếp tục.</p></div>',
         unsafe_allow_html=True,
     )
-    _, form_column, _ = st.columns([1, 1.1, 1])
+    _, form_column, _ = st.columns([1, 1.5, 1])
     with form_column:
         st.subheader("🌷 Đăng nhập thư viện")
         with st.form("login_form"):
@@ -328,7 +328,7 @@ def authentication_page():
                 placeholder="Nhập MSSV hoặc MCB",
             )
             submitted = st.form_submit_button(
-                "Đăng nhập", type="primary", use_container_width=True
+                "🌸 Đăng nhập", type="primary", use_container_width=True
             )
         if submitted:
             user = authenticate_member(member_code)
