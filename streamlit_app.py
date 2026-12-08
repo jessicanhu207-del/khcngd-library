@@ -569,7 +569,7 @@ def show_book_detail(email, book_id):
     if not content.empty:
         st.markdown(
             f"<div style='background:#FFF4F6;border:1px solid #FDA4AF;border-radius:12px;"
-            f"padding:22px;font-size:20px;line-height:1.8;color:#4C0519;white-space:pre-wrap'>"
+            f"padding:22px;font-size:16px;line-height:1.65;color:#4C0519;white-space:pre-wrap'>"
             f"{html.escape(content.iloc[0]['sample_excerpt'])}</div>",
             unsafe_allow_html=True,
         )
@@ -935,14 +935,14 @@ def apply_styles():
         <style>
         @import url('https://fonts.googleapis.com/css2?family=Quicksand:wght@400;500;600;700&display=swap');
         :root { color-scheme: light; }
-        html { font-size: 20px; }
+        html { font-size: 16px; }
         html, body, [data-testid="stAppViewContainer"], [data-testid="stHeader"],
         [data-testid="stSidebar"], p, label, h1, h2, h3, h4, li, input, textarea,
         button, [data-testid="stMarkdownContainer"], [data-testid="stText"],
         [data-testid="stCaptionContainer"], [data-testid="stMetricValue"],
         [data-testid="stMetricLabel"], span:not([data-testid="stIconMaterial"]):not(.material-symbols-rounded):not(.material-icons) {
             font-family: 'Quicksand', sans-serif !important;
-            font-size: 20px !important;
+            font-size: 16px !important;
         }
         .stApp, [data-testid="stAppViewContainer"] { background: #FFF4F6; color: #4C0519; }
         [data-testid="stHeader"] { background: #FFF4F6; }
@@ -951,14 +951,14 @@ def apply_styles():
             border-right: 1px solid #FDA4AF;
         }
         h1, h2, h3, h4 { color: #881337 !important; font-weight: 700 !important; }
-        h1 { font-size: 44px !important; }
-        h2 { font-size: 28px !important; }
-        h3 { font-size: 30px !important; }
-        h4 { font-size: 28px !important; }
-        [data-testid="stCaptionContainer"] { font-size: 20px !important; }
+        h1 { font-size: 32px !important; }
+        h2 { font-size: 16px !important; }
+        h3 { font-size: 20px !important; }
+        h4 { font-size: 18px !important; }
+        [data-testid="stCaptionContainer"] { font-size: 14px !important; }
         [data-testid="stSidebar"] label,
         [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] {
-            font-size: 24px !important;
+            font-size: 16px !important;
             font-weight: 600;
         }
         p, label, li, [data-testid="stMarkdownContainer"] { color: #4C0519; }
@@ -974,12 +974,12 @@ def apply_styles():
             border: 1px solid #E11D48 !important;
             border-radius: 10px !important;
             font-weight: 700 !important;
-            font-size: 20px !important;
+            font-size: 16px !important;
         }
         .stButton > button *, [data-testid="stFormSubmitButton"] > button * {
             color: #FFFFFF !important;
             font-weight: 700 !important;
-            font-size: 20px !important;
+            font-size: 16px !important;
         }
         .stButton > button:hover, [data-testid="stFormSubmitButton"] > button:hover {
             background: #BE123C !important;
