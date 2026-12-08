@@ -952,7 +952,7 @@ def apply_styles():
         }
         h1, h2, h3, h4 { color: #881337 !important; font-weight: 700 !important; }
         h1 { font-size: 32px !important; }
-        h2 { font-size: 16px !important; }
+        h2 { font-size: 24px !important; }
         h3 { font-size: 20px !important; }
         h4 { font-size: 18px !important; }
         [data-testid="stCaptionContainer"] { font-size: 14px !important; }
