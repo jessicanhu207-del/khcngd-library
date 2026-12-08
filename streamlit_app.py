@@ -1,6 +1,6 @@
 import base64
 import html
-import hmac
+
 import io
 import json
 import os
@@ -344,17 +344,10 @@ def register_user(email):
     return role
 
 
-def configured_admin_access_code():
-    environment_code = os.environ.get("ADMIN_ACCESS_CODE", "").strip()
-    if environment_code:
-        return environment_code
-    try:
-        return str(st.secrets.get("ADMIN_ACCESS_CODE", "")).strip()
-    except StreamlitSecretNotFoundError:
-        return ""
 
 
-def valid_student_email(value):
+
+def configured_admin_oidc():     try:         auth_settings = st.secrets.get("auth", {})     except StreamlitSecretNotFoundError:         return False     if not hasattr(auth_settings, "get"):         return False     required_settings = (         "redirect_uri",         "cookie_secret",         "client_id",         "client_secret",         "server_metadata_url",     )     return all(str(auth_settings.get(key, "")).strip() for key in required_settings)   def is_verified_admin_identity(email, email_verified):     return (         email_verified is True         and str(email or "").strip().casefold() == ADMIN_EMAIL     )   def is_oidc_user_logged_in():     return configured_admin_oidc() and bool(         getattr(st.user, "is_logged_in", False)     )   def is_verified_admin_logged_in():     if not is_oidc_user_logged_in():         return False     return is_verified_admin_identity(         st.user.get("email", ""),         st.user.get("email_verified"),     )   def valid_student_email(value):
     email = value.strip()
     pattern = r"^[A-Za-z0-9][A-Za-z0-9._+-]*@sis\.hust\.edu\.vn$"
     if not re.fullmatch(pattern, email, flags=re.IGNORECASE):
@@ -1039,38 +1032,7 @@ def login_screen():
                     st.session_state.email = email
                     st.session_state.role = register_user(email)
                     st.rerun()
-            if st.session_state.get("pending_admin_email") == ADMIN_EMAIL:
-                st.divider()
-                st.subheader("Xác thực thủ thư")
-                if not configured_admin_access_code():
-                    st.error(
-                        "Chưa cấu hình mã bảo vệ thủ thư. Hãy thiết lập "
-                        "ADMIN_ACCESS_CODE trong Streamlit secrets."
-                    )
-                else:
-                    with st.form("admin_access_form"):
-                        access_code = st.text_input(
-                            "Mã bảo vệ thủ thư", type="password"
-                        )
-                        access_submitted = st.form_submit_button(
-                            "Xác thực", width="stretch"
-                        )
-                    if access_submitted:
-                        expected_code = configured_admin_access_code()
-                        if hmac.compare_digest(access_code, expected_code):
-                            st.session_state.email = ADMIN_EMAIL
-                            st.session_state.role = register_user(ADMIN_EMAIL)
-                            st.session_state.admin_authenticated = True
-                            st.session_state.pop("pending_admin_email", None)
-                            st.rerun()
-                        else:
-                            st.error("Mã bảo vệ không chính xác.")
-                if st.button("Quay lại đăng nhập", key="cancel_admin_login"):
-                    st.session_state.pop("pending_admin_email", None)
-                    st.rerun()
-
-
-def book_availability_frame():
+            if st.session_state.get("pending_admin_email") == ADMIN_EMAIL:                 st.divider()                 st.subheader("Xác thực thủ thư")                 if not configured_admin_oidc():                     st.error(                         "Chưa cấu hình đăng nhập Google OpenID Connect. "                         "Hãy thiết lập mục [auth] trong Streamlit secrets "                         "theo hướng dẫn trong README."                     )                 else:                     st.write(                         "Đăng nhập bằng tài khoản Google HUST đã xác minh "                         f"địa chỉ {ADMIN_EMAIL}."                     )                     st.button(                         "Đăng nhập thủ thư bằng Google",                         on_click=st.login,                         key="admin_oidc_login",                         width="stretch",                     )                 if st.button("Quay lại đăng nhập", key="cancel_admin_login"):                     st.session_state.pop("pending_admin_email", None)                     st.rerun()   def book_availability_frame():
     return read_frame(
         """
         SELECT b.*, MAX(0, b.current_quantity - COALESCE(p.pending_count, 0))
@@ -1801,21 +1763,7 @@ def main():
     )
     initialize_database()
     apply_styles()
-    if (
-        st.session_state.get("email", "").casefold() == ADMIN_EMAIL
-        and not st.session_state.get("admin_authenticated")
-    ):
-        st.session_state.pop("email", None)
-        st.session_state.pop("role", None)
-    if not st.session_state.get("email"):
-        login_screen()
-        return
-
-    email = st.session_state.email
-    role = st.session_state.get("role", "Reader")
-    if email.casefold() == ADMIN_EMAIL:
-        role = "Admin"
-        st.session_state.role = role
+    authenticated_admin = is_verified_admin_logged_in()     if (         st.session_state.get("email", "").casefold() == ADMIN_EMAIL         and not authenticated_admin     ):         st.session_state.pop("email", None)         st.session_state.pop("role", None)     if authenticated_admin and st.session_state.get("email") != ADMIN_EMAIL:         st.session_state.email = ADMIN_EMAIL         st.session_state.role = register_user(ADMIN_EMAIL)         st.session_state.pop("pending_admin_email", None)     if not st.session_state.get("email"):         login_screen()         return      email = st.session_state.email     role = "Admin" if authenticated_admin else "Reader"     st.session_state.role = role
     with st.sidebar:
         st.markdown("## Thư viện KH&CNGD")
         st.write("Xin chào")
@@ -1824,9 +1772,7 @@ def main():
         if st.button("Đăng xuất", width="stretch"):
             st.session_state.pop("email", None)
             st.session_state.pop("role", None)
-            st.session_state.pop("admin_authenticated", None)
-            st.session_state.pop("pending_admin_email", None)
-            st.rerun()
+            st.session_state.pop("admin_authenticated", None)             st.session_state.pop("pending_admin_email", None)             if is_oidc_user_logged_in():                 st.logout()             else:                 st.rerun()
         st.divider()
         if role == "Admin":
             st.caption("Điều hướng")
