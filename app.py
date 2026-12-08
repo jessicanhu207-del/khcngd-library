@@ -1,6 +1,5 @@
 import base64
 import html
-import hmac
 import io
 import json
 import os
@@ -344,14 +343,43 @@ def register_user(email):
     return role
 
 
-def configured_admin_access_code():
-    environment_code = os.environ.get("ADMIN_ACCESS_CODE", "").strip()
-    if environment_code:
-        return environment_code
+def configured_admin_oidc():
     try:
-        return str(st.secrets.get("ADMIN_ACCESS_CODE", "")).strip()
+        auth_settings = st.secrets.get("auth", {})
     except StreamlitSecretNotFoundError:
-        return ""
+        return False
+    if not hasattr(auth_settings, "get"):
+        return False
+    required_settings = (
+        "redirect_uri",
+        "cookie_secret",
+        "client_id",
+        "client_secret",
+        "server_metadata_url",
+    )
+    return all(str(auth_settings.get(key, "")).strip() for key in required_settings)
+
+
+def is_verified_admin_identity(email, email_verified):
+    return (
+        email_verified is True
+        and str(email or "").strip().casefold() == ADMIN_EMAIL
+    )
+
+
+def is_oidc_user_logged_in():
+    return configured_admin_oidc() and bool(
+        getattr(st.user, "is_logged_in", False)
+    )
+
+
+def is_verified_admin_logged_in():
+    if not is_oidc_user_logged_in():
+        return False
+    return is_verified_admin_identity(
+        st.user.get("email", ""),
+        st.user.get("email_verified"),
+    )
 
 
 def valid_student_email(value):
@@ -569,7 +597,7 @@ def show_book_detail(email, book_id):
     if not content.empty:
         st.markdown(
             f"<div style='background:#FFF4F6;border:1px solid #FDA4AF;border-radius:12px;"
-            f"padding:22px;font-size:20px;line-height:1.8;color:#4C0519;white-space:pre-wrap'>"
+            f"padding:22px;font-size:16px;line-height:1.65;color:#4C0519;white-space:pre-wrap'>"
             f"{html.escape(content.iloc[0]['sample_excerpt'])}</div>",
             unsafe_allow_html=True,
         )
@@ -935,14 +963,14 @@ def apply_styles():
         <style>
         @import url('https://fonts.googleapis.com/css2?family=Quicksand:wght@400;500;600;700&display=swap');
         :root { color-scheme: light; }
-        html { font-size: 20px; }
+        html { font-size: 16px; }
         html, body, [data-testid="stAppViewContainer"], [data-testid="stHeader"],
         [data-testid="stSidebar"], p, label, h1, h2, h3, h4, li, input, textarea,
         button, [data-testid="stMarkdownContainer"], [data-testid="stText"],
         [data-testid="stCaptionContainer"], [data-testid="stMetricValue"],
         [data-testid="stMetricLabel"], span:not([data-testid="stIconMaterial"]):not(.material-symbols-rounded):not(.material-icons) {
             font-family: 'Quicksand', sans-serif !important;
-            font-size: 20px !important;
+            font-size: 16px !important;
         }
         .stApp, [data-testid="stAppViewContainer"] { background: #FFF4F6; color: #4C0519; }
         [data-testid="stHeader"] { background: #FFF4F6; }
@@ -951,14 +979,14 @@ def apply_styles():
             border-right: 1px solid #FDA4AF;
         }
         h1, h2, h3, h4 { color: #881337 !important; font-weight: 700 !important; }
-        h1 { font-size: 44px !important; }
-        h2 { font-size: 28px !important; }
-        h3 { font-size: 30px !important; }
-        h4 { font-size: 28px !important; }
-        [data-testid="stCaptionContainer"] { font-size: 20px !important; }
+        h1 { font-size: 32px !important; }
+        h2 { font-size: 24px !important; }
+        h3 { font-size: 20px !important; }
+        h4 { font-size: 18px !important; }
+        [data-testid="stCaptionContainer"] { font-size: 14px !important; }
         [data-testid="stSidebar"] label,
         [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] {
-            font-size: 24px !important;
+            font-size: 16px !important;
             font-weight: 600;
         }
         p, label, li, [data-testid="stMarkdownContainer"] { color: #4C0519; }
@@ -974,12 +1002,12 @@ def apply_styles():
             border: 1px solid #E11D48 !important;
             border-radius: 10px !important;
             font-weight: 700 !important;
-            font-size: 20px !important;
+            font-size: 16px !important;
         }
         .stButton > button *, [data-testid="stFormSubmitButton"] > button * {
             color: #FFFFFF !important;
             font-weight: 700 !important;
-            font-size: 20px !important;
+            font-size: 16px !important;
         }
         .stButton > button:hover, [data-testid="stFormSubmitButton"] > button:hover {
             background: #BE123C !important;
@@ -1042,29 +1070,23 @@ def login_screen():
             if st.session_state.get("pending_admin_email") == ADMIN_EMAIL:
                 st.divider()
                 st.subheader("Xác thực thủ thư")
-                if not configured_admin_access_code():
+                if not configured_admin_oidc():
                     st.error(
-                        "Chưa cấu hình mã bảo vệ thủ thư. Hãy thiết lập "
-                        "ADMIN_ACCESS_CODE trong Streamlit secrets."
+                        "Chưa cấu hình đăng nhập Google OpenID Connect. "
+                        "Hãy thiết lập mục [auth] trong Streamlit secrets "
+                        "theo hướng dẫn trong README."
                     )
                 else:
-                    with st.form("admin_access_form"):
-                        access_code = st.text_input(
-                            "Mã bảo vệ thủ thư", type="password"
-                        )
-                        access_submitted = st.form_submit_button(
-                            "Xác thực", width="stretch"
-                        )
-                    if access_submitted:
-                        expected_code = configured_admin_access_code()
-                        if hmac.compare_digest(access_code, expected_code):
-                            st.session_state.email = ADMIN_EMAIL
-                            st.session_state.role = register_user(ADMIN_EMAIL)
-                            st.session_state.admin_authenticated = True
-                            st.session_state.pop("pending_admin_email", None)
-                            st.rerun()
-                        else:
-                            st.error("Mã bảo vệ không chính xác.")
+                    st.write(
+                        "Đăng nhập bằng tài khoản Google HUST đã xác minh "
+                        f"địa chỉ {ADMIN_EMAIL}."
+                    )
+                    st.button(
+                        "Đăng nhập thủ thư bằng Google",
+                        on_click=st.login,
+                        key="admin_oidc_login",
+                        width="stretch",
+                    )
                 if st.button("Quay lại đăng nhập", key="cancel_admin_login"):
                     st.session_state.pop("pending_admin_email", None)
                     st.rerun()
@@ -1801,21 +1823,24 @@ def main():
     )
     initialize_database()
     apply_styles()
+    authenticated_admin = is_verified_admin_logged_in()
     if (
         st.session_state.get("email", "").casefold() == ADMIN_EMAIL
-        and not st.session_state.get("admin_authenticated")
+        and not authenticated_admin
     ):
         st.session_state.pop("email", None)
         st.session_state.pop("role", None)
+    if authenticated_admin and st.session_state.get("email") != ADMIN_EMAIL:
+        st.session_state.email = ADMIN_EMAIL
+        st.session_state.role = register_user(ADMIN_EMAIL)
+        st.session_state.pop("pending_admin_email", None)
     if not st.session_state.get("email"):
         login_screen()
         return
 
     email = st.session_state.email
-    role = st.session_state.get("role", "Reader")
-    if email.casefold() == ADMIN_EMAIL:
-        role = "Admin"
-        st.session_state.role = role
+    role = "Admin" if authenticated_admin else "Reader"
+    st.session_state.role = role
     with st.sidebar:
         st.markdown("## Thư viện KH&CNGD")
         st.write("Xin chào")
@@ -1824,9 +1849,11 @@ def main():
         if st.button("Đăng xuất", width="stretch"):
             st.session_state.pop("email", None)
             st.session_state.pop("role", None)
-            st.session_state.pop("admin_authenticated", None)
             st.session_state.pop("pending_admin_email", None)
-            st.rerun()
+            if is_oidc_user_logged_in():
+                st.logout()
+            else:
+                st.rerun()
         st.divider()
         if role == "Admin":
             st.caption("Điều hướng")
