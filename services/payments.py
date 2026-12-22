@@ -1,4 +1,3 @@
-import re
 import uuid
 from datetime import date, datetime
 
@@ -6,77 +5,13 @@ from config import FINE_PER_DAY
 from database import get_connection, read_frame
 
 
-def _crc16_ccitt(payload: str) -> str:
-    """Tính mã kiểm tra CRC16-CCITT (chuẩn EMVCo/VietQR)."""
-    crc = 0xFFFF
-    for ch in payload.encode("utf-8"):
-        crc ^= ch << 8
-        for _ in range(8):
-            if crc & 0x8000:
-                crc = ((crc << 1) ^ 0x1021) & 0xFFFF
-            else:
-                crc = (crc << 1) & 0xFFFF
-    return f"{crc:04X}"
-
-
-def vietqr_tlv(tag: str, value: str) -> str:
-    """Đóng gói một trường dữ liệu theo định dạng Tag-Length-Value của VietQR."""
-    val = str(value)
-    return f"{tag}{len(val):02d}{val}"
-
-
-def vietqr_payload(
-    bank_bin: str,
-    account_number: str,
-    amount: int,
-    add_info: str = "",
-) -> str:
-    """Tạo chuỗi payload chuẩn VietQR (EMVCo) để sinh mã QR chuyển khoản."""
-    clean_bin = re.sub(r"\D", "", str(bank_bin))
-    clean_account = str(account_number).strip()
-    clean_info = re.sub(r"[^A-Za-z0-9 ]", "", str(add_info)).strip()[:25]
-
-    merchant_account_info = (
-        vietqr_tlv("00", "A000000727")
-        + vietqr_tlv(
-            "01",
-            vietqr_tlv("00", clean_bin) + vietqr_tlv("01", clean_account),
-        )
-        + vietqr_tlv("02", "QRIBFTTA")
-    )
-
-    parts = [
-        vietqr_tlv("00", "01"),
-        vietqr_tlv("01", "12"),
-        vietqr_tlv("38", merchant_account_info),
-        vietqr_tlv("53", "704"),
-    ]
-
-    if int(amount) > 0:
-        parts.append(vietqr_tlv("54", str(int(amount))))
-
-    parts.append(vietqr_tlv("58", "VN"))
-
-    if clean_info:
-        parts.append(vietqr_tlv("62", vietqr_tlv("08", clean_info)))
-
-    raw_payload = "".join(parts) + "6304"
-    return raw_payload + _crc16_ccitt(raw_payload)
-
-
 def student_fines(user_email: str):
     """Lấy danh sách các khoản phạt quá hạn của sinh viên."""
     today = date.today()
     df = read_frame(
         """
-        SELECT
-            l.loan_id,
-            l.book_id,
-            b.title,
-            l.due_date,
-            l.return_date,
-            l.status,
-            COALESCE(l.fine_amount, 0) AS fine_amount
+        SELECT l.loan_id, l.book_id, b.title, l.due_date, l.return_date, l.status,
+               COALESCE(l.fine_amount, 0) AS fine_amount
         FROM Loans l
         JOIN Books b ON b.book_id = l.book_id
         WHERE LOWER(l.user_email) = LOWER(?)
@@ -88,7 +23,6 @@ def student_fines(user_email: str):
         """,
         (user_email, today.isoformat()),
     )
-
     if df.empty:
         return df
 
@@ -105,8 +39,8 @@ def student_fines(user_email: str):
                 else today
             )
             overdue_days = max(0, (end_date - due).days)
-        if fine == 0 and overdue_days > 0:
-            fine = overdue_days * FINE_PER_DAY
+            if fine == 0 and overdue_days > 0:
+                fine = overdue_days * FINE_PER_DAY
         overdue_days_list.append(overdue_days)
         computed_fines.append(fine)
 
@@ -115,12 +49,7 @@ def student_fines(user_email: str):
     return df
 
 
-def create_fine_payment(
-    user_email: str,
-    loan_id: int,
-    amount: int,
-    note: str = "",
-) -> tuple[bool, str, str]:
+def create_fine_payment(user_email: str, loan_id: int, amount: int, note: str = "") -> tuple[bool, str, str]:
     """Tạo phiếu ghi nhận thanh toán tiền phạt cho một phiếu mượn."""
     if int(amount) <= 0:
         return False, "Số tiền thanh toán phải lớn hơn 0.", ""
